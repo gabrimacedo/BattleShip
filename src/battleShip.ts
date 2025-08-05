@@ -1,5 +1,3 @@
-import { throwDeprecation } from "process";
-
 export type Coord = [number, number];
 type Orientation = "Vertical" | "Horizontal";
 
@@ -17,6 +15,7 @@ export enum StrikeStatusCode {
 	TARGET_HIT,
 	TARGET_MISS,
 	CELL_ALREADY_MARKED,
+	FLEET_VANQUISHED,
 }
 
 export const SHIP_MASK = 15; // 1111 - 1st 4 bits for ship type (16 MAX)
@@ -175,20 +174,70 @@ export class Player {
 			: this.board.markTargetingMiss(position);
 	}
 
+	private isFleetVanquished() {
+		let sunkShipCount = 0;
+		this.fleet.forEach((ship) => {
+			if (ship.currentHP === 0) sunkShipCount++;
+		});
+		return sunkShipCount === 5;
+	}
+
 	receiveStrike(position: Coord): StrikeStatusCode {
 		if (this.board.isCellMarked(position))
 			return StrikeStatusCode.CELL_ALREADY_MARKED;
 
+		// if its HIT
 		if (this.board.hasShipAt(position)) {
 			// mark ocean
 			this.board.markOceanHit(position);
 			// take damage
 			const type = this.board.getShipTypeAt(position);
-			return this.fleet.get(type)!.takeDamage();
+			const code = this.getShip(type).takeDamage();
+
+			// if ship is destroyed, check if its last
+			if (code === StrikeStatusCode.TARGET_DESTROYED) {
+				return this.isFleetVanquished()
+					? StrikeStatusCode.FLEET_VANQUISHED
+					: code;
+			}
+			return code;
 		}
 
+		// if its a MISS
 		// mark ocean with MISS_FLAG
 		this.board.markOceanMiss(position);
 		return StrikeStatusCode.TARGET_MISS;
+	}
+}
+
+export class GameManager {
+	attackingPlayer;
+	defendingPLayer;
+
+	constructor(p1: string, p2: string) {
+		this.attackingPlayer = new Player(p1);
+		this.defendingPLayer = new Player(p2);
+	}
+
+	playOutTurn(target: Coord) {
+		const result = this.defendingPLayer.receiveStrike(target);
+
+		// TODO maybe pass the name of destyoed ship to attackingPlayer
+		if (
+			result === StrikeStatusCode.TARGET_HIT ||
+			result === StrikeStatusCode.TARGET_DESTROYED ||
+			result === StrikeStatusCode.FLEET_VANQUISHED
+		) {
+			this.attackingPlayer.recordStrike(target, true);
+		} else this.attackingPlayer.recordStrike(target, false);
+
+		this.changeTurn();
+		return result;
+	}
+
+	private changeTurn() {
+		const temp = this.attackingPlayer;
+		this.attackingPlayer = this.defendingPLayer;
+		this.defendingPLayer = temp;
 	}
 }

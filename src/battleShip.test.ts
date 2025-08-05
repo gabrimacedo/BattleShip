@@ -13,7 +13,7 @@
 // ships are of 2-5 size, horizontal or vertical
 // player has 2 boards, 5 ships, name, score
 
-import { it, describe, expect, beforeEach } from "bun:test";
+import { it, describe, expect, beforeEach, spyOn } from "bun:test";
 
 import {
 	HIT_FLAG,
@@ -24,6 +24,7 @@ import {
 	StrikeStatusCode,
 	UnitType,
 	Coord,
+	GameManager,
 } from "./battleShip";
 
 describe("Ship", () => {
@@ -57,7 +58,7 @@ describe("Board", () => {
 	});
 
 	describe("placeShip", () => {
-		it("should place ships on empty cells", () => {
+		it("Should place ships on empty cells", () => {
 			// arrange
 			const position = [2, 2] as Coord;
 			// act
@@ -232,10 +233,8 @@ describe("Board", () => {
 
 describe("Player", () => {
 	let playah: Player;
-	let opponent: Player;
 	beforeEach(() => {
 		playah = new Player("Testing player");
-		opponent = new Player("Jen");
 	});
 
 	it("Should have 2 10x10 grids", () => {
@@ -326,14 +325,28 @@ describe("Player", () => {
 				// assert
 				expect(ship.currentHP).toBe(hp - 1);
 			});
-			it("Should return TARGET_DESTROYED when ship is sunk", () => {
-				// arrange
-				const ship = playah.getShip(UnitType.PatrolBoat);
-				ship.currentHP = 1;
-				// act
-				const result = playah.receiveStrike([4, 7]);
-				// assert
-				expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
+			describe("If ship is destroyed", () => {
+				it("Should return TARGET_DESTROYED and ship type", () => {
+					// arrange
+					const ship = playah.getShip(UnitType.PatrolBoat);
+					ship.currentHP = 1;
+					// act
+					const result = playah.receiveStrike([4, 7]);
+					// assert
+					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
+				});
+				it("Should return FLEET_VANQUISHED! if destroyed ship was last on fleet", () => {
+					// arrange mock player with only on ship
+					playah.getShip(UnitType.Battleship).currentHP = 0;
+					playah.getShip(UnitType.Carrier).currentHP = 0;
+					playah.getShip(UnitType.Destroyer).currentHP = 0;
+					playah.getShip(UnitType.Submarine).currentHP = 0;
+					playah.getShip(UnitType.PatrolBoat).currentHP = 1;
+					// act
+					const result = playah.receiveStrike([4, 7]);
+					// assert
+					expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
+				});
 			});
 		});
 
@@ -349,6 +362,93 @@ describe("Player", () => {
 				playah.receiveStrike([2, 1]);
 				// assert
 				expect(playah.board.isMarkedOnOcean([2, 1], MISS_FLAG)).toBeTruthy();
+			});
+		});
+	});
+});
+
+describe("GameManager", () => {
+	let game: GameManager;
+	let patrol: Ship;
+	let destroyer: Ship;
+	beforeEach(() => {
+		game = new GameManager("Bob", "Jannet");
+		patrol = new Ship(UnitType.PatrolBoat, 2);
+		destroyer = new Ship(UnitType.Destroyer, 3);
+	});
+
+	describe("playOutTurn", () => {
+		describe("If attack is sucessfull", () => {
+			it("Should reutrn TARGET_HIT", () => {
+				// arrange
+				game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+				// act
+				let result = game.playOutTurn([2, 2]);
+				// assert
+				expect(result).toBe(StrikeStatusCode.TARGET_HIT);
+			});
+			it("Should pass the correct argument to recordStrike()", () => {
+				// arrange
+				game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+
+				// create spy on the method to monitor
+				const recordStrikeSpy = spyOn(game.attackingPlayer, "recordStrike");
+
+				// act
+				game.playOutTurn([2, 2]);
+				// assert that attackingPlayer.recordStrike was called with correct boolean
+				expect(recordStrikeSpy).toHaveBeenCalledWith([2, 2], true); // TODO
+			});
+			describe("If ship is destroyed", () => {
+				it("Should return TARGET_DESTROYED", () => {
+					// arrange
+					game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+					game.defendingPLayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+					// act
+					let result = game.playOutTurn([2, 2]);
+					// assert
+					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
+				});
+				it("Should end the game if destroyed ship is the last on the fleet", () => {
+					// arrange
+					game.defendingPLayer.getShip(UnitType.Battleship).currentHP = 0;
+					game.defendingPLayer.getShip(UnitType.Carrier).currentHP = 0;
+					game.defendingPLayer.getShip(UnitType.Destroyer).currentHP = 0;
+					game.defendingPLayer.getShip(UnitType.Submarine).currentHP = 0;
+					game.defendingPLayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+
+					game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+
+					// act
+					let result = game.playOutTurn([2, 2]);
+					// assert
+					expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
+				});
+			});
+		});
+		describe("If attack fails", () => {
+			it("Should return TARGET_MISS when hitting water", () => {
+				// act
+				let result = game.playOutTurn([6, 6]);
+				// assert
+				expect(result).toBe(StrikeStatusCode.TARGET_MISS);
+			});
+			it("Should return CELL_ALREADY_MARKED when attacking same spot", () => {
+				// act
+				game.playOutTurn([6, 6]); // p1 attacks then switches turn
+				game.playOutTurn([6, 6]); // p2 attacks then switches turn
+				let result = game.playOutTurn([6, 6]); // p1 attacks same spot again
+				// assert
+				expect(result).toBe(StrikeStatusCode.CELL_ALREADY_MARKED);
+			});
+			it("Should pass the correct argument to recordStrike()", () => {
+				// create spy on the method to monitor
+				const recordStrikeSpy = spyOn(game.attackingPlayer, "recordStrike");
+
+				// act
+				game.playOutTurn([6, 6]);
+				// assert that attackingPlayer.recordStrike was called with correct boolean
+				expect(recordStrikeSpy).toHaveBeenCalledWith([6, 6], false); // TODO
 			});
 		});
 	});
