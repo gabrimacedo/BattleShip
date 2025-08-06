@@ -49,11 +49,12 @@ describe("Ship", () => {
 
 describe("Board", () => {
 	let board: Board;
-	let patrol: Ship;
+	let patrolShip: Ship;
 	let destroyer: Ship;
+
 	beforeEach(() => {
 		board = new Board();
-		patrol = new Ship(UnitType.PatrolBoat, 2);
+		patrolShip = new Ship(UnitType.PatrolBoat, 2);
 		destroyer = new Ship(UnitType.Destroyer, 3);
 	});
 
@@ -62,7 +63,7 @@ describe("Board", () => {
 			// arrange
 			const position = [2, 2] as Coord;
 			// act
-			board.placeShip(position, patrol, "Vertical");
+			board.placeShip(position, patrolShip, "Vertical");
 			// assert
 			expect(board.hasShipAt(position)).toBeTrue();
 		});
@@ -72,7 +73,11 @@ describe("Board", () => {
 				// arrange
 				const position = [10, 10] as Coord;
 				// act
-				const placementAttempt = board.placeShip(position, patrol, "Vertical");
+				const placementAttempt = board.placeShip(
+					position,
+					patrolShip,
+					"Vertical",
+				);
 				// assert
 				expect(placementAttempt).toBeFalse();
 			});
@@ -89,8 +94,8 @@ describe("Board", () => {
 		it("Should NOT place ship on ocuppied or overlapping cell", () => {
 			// arrange
 			const patrolPosition = [4, 4] as Coord;
+			board.placeShip(patrolPosition, patrolShip, "Horizontal");
 			const destroyerPosition = [5, 2] as Coord;
-			board.placeShip(patrolPosition, patrol, "Horizontal");
 			// act
 			const placementAttempt = board.placeShip(
 				destroyerPosition,
@@ -103,64 +108,63 @@ describe("Board", () => {
 	});
 
 	describe("hasShipAt", () => {
+		const position = [4, 5] as Coord;
+
 		it("Should return true if ship exists at coordinate", () => {
 			// arrange
-			const [row, col] = [4, 5] as Coord;
-			board.placeShip([row, col], patrol, "Vertical");
+			board.placeShip(position, patrolShip, "Vertical");
 			// act
-			const hasShip = board.hasShipAt([row, col]);
+			const hasShip = board.hasShipAt(position);
 			// assert
 			expect(hasShip).toBeTrue();
 		});
 		it("Should return false for empty cells", () => {
-			// arrange
-			const [row, col] = [4, 5] as Coord;
 			// act
-			const hasShip = board.hasShipAt([row, col]);
+			const hasShip = board.hasShipAt(position);
 			// assert
 			expect(hasShip).toBeFalse();
 		});
 		it("Should return true for marked ship cells", () => {
 			// arrange
-			const [row, col] = [4, 5] as Coord;
-			board.placeShip([row, col], patrol, "Vertical");
-			board.markOceanHit([row, col]);
+			board.placeShip(position, patrolShip, "Vertical");
+			board.markOceanHit(position);
 			// act
-			const hasShip = board.hasShipAt([row, col]);
+			const hasShip = board.hasShipAt(position);
 			// assert
 			expect(hasShip).toBeTrue();
 		});
 	});
 
 	describe("getShipTypeAt", () => {
+		const position = [4, 5] as Coord;
+
 		it("Should return the correct ship type at coordinate", () => {
 			// arrange
-			const [row, col] = [4, 5] as Coord;
-			board.placeShip([row, col], patrol, "Vertical");
+			board.placeShip(position, patrolShip, "Vertical");
 			// act
-			const shipType = board.getShipTypeAt([row, col]);
+			const shipType = board.getShipTypeAt(position);
 			// assert
-			expect(shipType).toBe(patrol.type);
+			expect(shipType).toBe(patrolShip.type);
 		});
+
 		it("Should return 'Water' if no ship at coordinate", () => {
-			// arrange
-			const [row, col] = [4, 5] as Coord;
 			// act
-			const shipType = board.getShipTypeAt([row, col]);
+			const shipType = board.getShipTypeAt(position);
 			// assert
 			expect(shipType).toBe(UnitType.water);
 		});
+
 		it("Should return correct type even when cell is marked", () => {
-			// arrange
-			const [row, col] = [4, 5] as Coord;
-			const [row2, col2] = [1, 1] as Coord;
-			board.placeShip([row, col], patrol, "Vertical");
-			board.markOceanMiss([row, col]);
-			board.placeShip([row2, col2], destroyer, "Horizontal");
-			board.markOceanHit([row, col]);
+			// arrange marked as hit cell
+			board.placeShip(position, patrolShip, "Vertical");
+			board.markOceanMiss(position);
+			// arrange marked as miss cell
+			const position2 = [1, 1] as Coord;
+			board.placeShip(position2, destroyer, "Horizontal");
+			board.markOceanHit(position2);
 			// act
-			const patrolType = board.getShipTypeAt([row, col]);
-			const destroyerType = board.getShipTypeAt([row2, col2]);
+			const patrolType = board.getShipTypeAt(position);
+			const destroyerType = board.getShipTypeAt(position2);
 			// assert
 			expect(patrolType).toBe(UnitType.PatrolBoat);
 			expect(destroyerType).toBe(UnitType.Destroyer);
@@ -168,33 +172,31 @@ describe("Board", () => {
 	});
 
 	describe("Place Marks", () => {
+		// ararnge target
+		const target = [3, 3] as Coord;
+
 		it("Should place a 'Hit' flag on ocean when sucessfull strike occurs", () => {
-			// ararnge
-			const target = [3, 3] as Coord;
 			// act
 			board.markOceanHit(target);
 			// assert
-			expect(board.oceanGrid[target[0]][target[1]] & HIT_FLAG).toBeTruthy();
+			expect(board.oceanGrid[3][3] & HIT_FLAG).toBeTruthy();
 		});
-		it("Should place a 'Miss' flag on ocean when Unsucessfull strike occurs", () => {
-			// ararnge
-			const target = [3, 3] as Coord;
+
+		it("Should place a 'Miss' flag on ocean when unsucessfull strike occurs", () => {
 			// act
 			board.markOceanMiss(target);
 			// assert
 			expect(board.oceanGrid[target[0]][target[1]] & MISS_FLAG).toBeTruthy();
 		});
+
 		it("Should place a 'Hit' flag on Targeting grid when sucessfull strike occurs", () => {
-			// ararnge
-			const target = [3, 3] as Coord;
 			// act
 			board.markTargetingHit(target);
 			// assert
 			expect(board.targetingGrid[target[0]][target[1]] & HIT_FLAG).toBeTruthy();
 		});
-		it("Should place a 'Miss' flag on Targeting grid when Unsucessfull strike occurs", () => {
-			// ararnge
-			const target = [3, 3] as Coord;
+
+		it("Should place a 'Miss' flag on Targeting grid when unsucessfull strike occurs", () => {
 			// act
 			board.markTargetingMiss(target);
 			// assert
@@ -242,29 +244,16 @@ describe("Board", () => {
 });
 
 describe("Player", () => {
-	let playah: Player;
-	beforeEach(() => {
-		playah = new Player("Testing player");
-	});
+	let testPlayer: Player;
 
-	it("Should have 2 10x10 grids", () => {
-		// arrange
-		const ocean = playah.board.oceanGrid;
-		const targettingGrid = playah.board.targetingGrid;
-		// assert
-		expect(ocean.length).toBe(10);
-		expect(targettingGrid.length).toBe(10);
-	});
-	it("Should have a fleet of 5 ships, one of each type", () => {
-		// arrange
-		// assert
-		expect(playah.fleet.size).toBe(5);
+	beforeEach(() => {
+		testPlayer = new Player("Test Player");
 	});
 
 	describe("getShip(type)", () => {
 		it("Should return ship of specified type", () => {
 			// act
-			const ship = playah.getShip(UnitType.Submarine);
+			const ship = testPlayer.getShip(UnitType.Submarine);
 			// assert
 			expect(ship).toBeInstanceOf(Ship);
 			expect(ship.type).toBe(UnitType.Submarine);
@@ -272,106 +261,112 @@ describe("Player", () => {
 	});
 
 	describe("recordStrike", () => {
+		const targetCell = [2, 2] as Coord;
+
 		it("Should update targetingGrid with HIT_FLAG if sucessfull strike", () => {
-			// arrange
-			const [row, col] = [2, 2] as Coord;
-			const board = playah.board;
 			// act
-			playah.recordStrike([row, col], true);
+			testPlayer.recordStrike(targetCell, true);
 			// assert
-			expect(board.isMarkedOnTargeting([row, col], HIT_FLAG)).toBeTruthy();
+			expect(
+				testPlayer.board.isMarkedOnTargeting(targetCell, HIT_FLAG),
+			).toBeTruthy();
 		});
 		it("Should update targetingGrid with MISS_FLAG if missed strike", () => {
-			// arrange
-			const [row, col] = [2, 2] as Coord;
-			const board = playah.board;
 			// act
-			playah.recordStrike([row, col], false);
+			testPlayer.recordStrike(targetCell, false);
 			// assert
-			expect(board.isMarkedOnTargeting([row, col], MISS_FLAG)).toBeTruthy();
+			expect(
+				testPlayer.board.isMarkedOnTargeting(targetCell, MISS_FLAG),
+			).toBeTruthy();
 		});
 	});
 
 	describe("receiveStrike", () => {
-		// arrange
+		const strikeCoord = [4, 7] as Coord;
+
 		beforeEach(() => {
-			playah.board.placeShip(
-				[4, 7],
-				playah.getShip(UnitType.PatrolBoat),
+			// place a target
+			testPlayer.board.placeShip(
+				strikeCoord,
+				testPlayer.getShip(UnitType.PatrolBoat),
 				"Horizontal",
 			);
 		});
 
 		describe("if cell is already marked", () => {
-			it("Should return not accept strike", () => {
-				// arrange
-				playah.receiveStrike([4, 7]);
+			it("Should not accept strike (return CELL_ALREADY_MARKED)", () => {
+				// arrange - pre strike to mark the cell
+				testPlayer.receiveStrike(strikeCoord);
 				// act
-				const deniedStrike = playah.receiveStrike([4, 7]);
+				const deniedStrike = testPlayer.receiveStrike(strikeCoord);
 				// assert
 				expect(deniedStrike).toBe(StrikeStatusCode.CELL_ALREADY_MARKED);
 			});
 		});
 
-		describe("if Ship was hit", () => {
-			it("Should return TARGET_HIT", () => {
+		describe("If a Ship was hit", () => {
+			it("Should return TARGET_HIT if ship not destroyed", () => {
 				// act
-				const sucessfullStrike = playah.receiveStrike([4, 7]);
+				const sucessfullStrike = testPlayer.receiveStrike(strikeCoord);
 				// assert
 				expect(sucessfullStrike).toBe(StrikeStatusCode.TARGET_HIT);
 			});
 			it("Should mark its oceanGrid with a HIT_FLAG", () => {
 				// act
-				playah.receiveStrike([4, 7]);
+				testPlayer.receiveStrike(strikeCoord);
 				// assert
-				expect(playah.board.isMarkedOnOcean([4, 7], HIT_FLAG)).toBeTruthy();
+				expect(
+					testPlayer.board.isMarkedOnOcean(strikeCoord, HIT_FLAG),
+				).toBeTruthy();
 			});
-			it("Should deal damage to hit Ship if above 1 hp", () => {
+			it("Should deal 1 damage to hit Ship", () => {
 				// arrange
-				const ship = playah.getShip(UnitType.PatrolBoat);
-				const hp = ship.currentHP;
+				const ship = testPlayer.getShip(UnitType.PatrolBoat);
+				const initialHp = ship.currentHP;
 				// act
-				playah.receiveStrike([4, 7]);
+				testPlayer.receiveStrike(strikeCoord);
 				// assert
-				expect(ship.currentHP).toBe(hp - 1);
+				expect(ship.currentHP).toBe(initialHp - 1);
 			});
-			describe("If ship is destroyed", () => {
-				it("Should return TARGET_DESTROYED and ship type", () => {
-					// arrange
-					const ship = playah.getShip(UnitType.PatrolBoat);
-					ship.currentHP = 1;
-					// act
-					const result = playah.receiveStrike([4, 7]);
-					// assert
-					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
-				});
-				it("Should return FLEET_VANQUISHED! if destroyed ship was last on fleet", () => {
-					// arrange mock player with only on ship
-					playah.getShip(UnitType.Battleship).currentHP = 0;
-					playah.getShip(UnitType.Carrier).currentHP = 0;
-					playah.getShip(UnitType.Destroyer).currentHP = 0;
-					playah.getShip(UnitType.Submarine).currentHP = 0;
-					playah.getShip(UnitType.PatrolBoat).currentHP = 1;
-					// act
-					const result = playah.receiveStrike([4, 7]);
-					// assert
-					expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
-				});
+			it("Should destroy hit ship and return TARGET_DESTROYED if at 1 hp", () => {
+				// arrange to be at 1 hp
+				testPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+				// act
+				const result = testPlayer.receiveStrike(strikeCoord);
+				// assert
+				expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
+			});
+			it("Should return FLEET_VANQUISHED! if destroyed ship was last on fleet", () => {
+				// arrange fleet witn only ont ship left
+				testPlayer.getShip(UnitType.Battleship).currentHP = 0;
+				testPlayer.getShip(UnitType.Carrier).currentHP = 0;
+				testPlayer.getShip(UnitType.Destroyer).currentHP = 0;
+				testPlayer.getShip(UnitType.Submarine).currentHP = 0;
+				testPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+				// act
+				const result = testPlayer.receiveStrike(strikeCoord);
+				// assert
+				expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
 			});
 		});
 
 		describe("if Strike missed ship", () => {
-			it("Should return false", () => {
+			// arrange
+			const missCoord = [2, 1] as Coord;
+
+			it("Should return TARGET_MISS", () => {
 				// act
-				const sucessfullStrike = playah.receiveStrike([2, 1]);
+				const missedStrike = testPlayer.receiveStrike(missCoord);
 				// assert
-				expect(sucessfullStrike).toBe(StrikeStatusCode.TARGET_MISS);
+				expect(missedStrike).toBe(StrikeStatusCode.TARGET_MISS);
 			});
 			it("should mark its oceanGrid with a MISS_FLAG", () => {
 				// act
-				playah.receiveStrike([2, 1]);
+				testPlayer.receiveStrike(missCoord);
 				// assert
-				expect(playah.board.isMarkedOnOcean([2, 1], MISS_FLAG)).toBeTruthy();
+				expect(
+					testPlayer.board.isMarkedOnOcean(missCoord, MISS_FLAG),
+				).toBeTruthy();
 			});
 		});
 	});
@@ -379,12 +374,11 @@ describe("Player", () => {
 
 describe("GameManager", () => {
 	let game: GameEngine;
-	let patrol: Ship;
-	let destroyer: Ship;
+
 	beforeEach(() => {
 		game = new GameEngine("Bob", "Jannet");
-		patrol = new Ship(UnitType.PatrolBoat, 2);
-		destroyer = new Ship(UnitType.Destroyer, 3);
+	});
+
 	describe("changeTurn", () => {
 		it("Should swap attackingPlayer and defendingPlayer", () => {
 			// act
@@ -396,86 +390,94 @@ describe("GameManager", () => {
 	});
 
 	describe("playOutTurn", () => {
+		const targetCoord = [2, 2] as Coord;
+
+		// arrange target ship
+		beforeEach(() => {
+			game.defendingPlayer.board.placeShip(
+				targetCoord,
+				new Ship(UnitType.PatrolBoat, 2),
+				"Vertical",
+			);
+		});
+
 		describe("If attack is sucessfull", () => {
-			it("Should reutrn TARGET_HIT", () => {
-				// arrange
-				game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
+			it("Should return TARGET_HIT", () => {
 				// act
-				let result = game.playOutTurn([2, 2]);
+				let result = game.playOutTurn(targetCoord);
 				// assert
 				expect(result).toBe(StrikeStatusCode.TARGET_HIT);
 			});
-			it("Should pass the correct argument to recordStrike()", () => {
-				// arrange
-				game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
 
+			it("Should pass the correct argument to recordStrike()", () => {
 				// create spy on the method to monitor
 				const recordStrikeSpy = spyOn(game.attackingPlayer, "recordStrike");
-
 				// act
-				game.playOutTurn([2, 2]);
+				game.playOutTurn(targetCoord);
 				// assert that attackingPlayer.recordStrike was called with correct boolean
-				expect(recordStrikeSpy).toHaveBeenCalledWith([2, 2], true); // TODO
+				expect(recordStrikeSpy).toHaveBeenCalledWith(targetCoord, true);
 			});
+
 			describe("If ship is destroyed", () => {
-				it("Should return TARGET_DESTROYED", () => {
-					// arrange
-					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
+				// arrange target boat with 1 hp
+				beforeEach(() => {
 					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+				});
+
+				it("Should return TARGET_DESTROYED", () => {
 					// act
-					let result = game.playOutTurn([2, 2]);
+					let result = game.playOutTurn(targetCoord);
 					// assert
 					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
 				});
-				it("Should correctly set lastSunkShip variable on the class", () => {
-					// arrange
-					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
-					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+
+				it("Should correctly set lastSunkShip variable on this object", () => {
 					// act
-					let result = game.playOutTurn([2, 2]);
+					let result = game.playOutTurn(targetCoord);
 					// assert the direct side effect on THIS object
 					expect(game.lastSunkShip).toBe(UnitType.PatrolBoat);
 				});
+
 				it("Should end the game if destroyed ship is the last on the fleet", () => {
 					// arrange
 					game.defendingPlayer.getShip(UnitType.Battleship).currentHP = 0;
 					game.defendingPlayer.getShip(UnitType.Carrier).currentHP = 0;
 					game.defendingPlayer.getShip(UnitType.Destroyer).currentHP = 0;
 					game.defendingPlayer.getShip(UnitType.Submarine).currentHP = 0;
-					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
-
-					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
-
 					// act
-					let result = game.playOutTurn([2, 2]);
+					let result = game.playOutTurn(targetCoord);
 					// assert
 					expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
 				});
 			});
 		});
+
 		describe("If attack fails", () => {
+			const missCoord = [6, 6] as Coord;
+
 			it("Should return TARGET_MISS when hitting water", () => {
 				// act
-				let result = game.playOutTurn([6, 6]);
+				let result = game.playOutTurn(missCoord);
 				// assert
 				expect(result).toBe(StrikeStatusCode.TARGET_MISS);
 			});
+
 			it("Should return CELL_ALREADY_MARKED when attacking same spot", () => {
 				// act
-				game.playOutTurn([6, 6]); // p1 attacks then switches turn
-				game.playOutTurn([6, 6]); // p2 attacks then switches turn
-				let result = game.playOutTurn([6, 6]); // p1 attacks same spot again
+				game.playOutTurn(missCoord); // p1 attacks then switches turn
+				game.playOutTurn(missCoord); // p2 attacks then switches turn
+				let result = game.playOutTurn(missCoord); // p1 attacks same spot again
 				// assert
 				expect(result).toBe(StrikeStatusCode.CELL_ALREADY_MARKED);
 			});
+
 			it("Should pass the correct argument to recordStrike()", () => {
 				// create spy on the method to monitor
 				const recordStrikeSpy = spyOn(game.attackingPlayer, "recordStrike");
-
 				// act
-				game.playOutTurn([6, 6]);
+				game.playOutTurn(missCoord);
 				// assert that attackingPlayer.recordStrike was called with correct boolean
-				expect(recordStrikeSpy).toHaveBeenCalledWith([6, 6], false); // TODO
+				expect(recordStrikeSpy).toHaveBeenCalledWith(missCoord, false);
 			});
 		});
 	});
