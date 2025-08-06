@@ -1,18 +1,3 @@
-// BATTLESHIP GAME
-// rules:
-// 4 grids, 2 for each player, usually 10x10
-// grid represented by a letter and a number [a-j][0-9]
-// on one grid, player arranjes his SHIPS
-// on the second, he MARKS his SHOTS
-// BEFORE play beings, each player arranges ships on their MAIN GRID, horitontally or verticall
-// ships can be of varying sizes, shiips CANNOT overlap
-//
-// ======== DATA =======
-// board is a 2d matrix, 4 total
-// cell is [i][j]
-// ships are of 2-5 size, horizontal or vertical
-// player has 2 boards, 5 ships, name, score
-
 import { it, describe, expect, beforeEach, spyOn } from "bun:test";
 
 import {
@@ -23,13 +8,16 @@ import {
 	Ship,
 	StrikeStatusCode,
 	UnitType,
-	Coord,
+	type Coord,
 	GameEngine,
 } from "./battleShip";
 
 describe("Ship", () => {
 	let ship: Ship;
-	beforeEach(() => (ship = new Ship(UnitType.Battleship, 4)));
+
+	beforeEach(() => {
+		ship = new Ship(UnitType.Battleship, 4);
+	});
 
 	it("Should take damage when hit", () => {
 		// arrange
@@ -404,7 +392,7 @@ describe("GameManager", () => {
 		describe("If attack is sucessfull", () => {
 			it("Should return TARGET_HIT", () => {
 				// act
-				let result = game.playOutTurn(targetCoord);
+				const result = game.playOutTurn(targetCoord);
 				// assert
 				expect(result).toBe(StrikeStatusCode.TARGET_HIT);
 			});
@@ -426,14 +414,14 @@ describe("GameManager", () => {
 
 				it("Should return TARGET_DESTROYED", () => {
 					// act
-					let result = game.playOutTurn(targetCoord);
+					const result = game.playOutTurn(targetCoord);
 					// assert
 					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
 				});
 
 				it("Should correctly set lastSunkShip variable on this object", () => {
 					// act
-					let result = game.playOutTurn(targetCoord);
+					game.playOutTurn(targetCoord);
 					// assert the direct side effect on THIS object
 					expect(game.lastSunkShip).toBe(UnitType.PatrolBoat);
 				});
@@ -445,7 +433,7 @@ describe("GameManager", () => {
 					game.defendingPlayer.getShip(UnitType.Destroyer).currentHP = 0;
 					game.defendingPlayer.getShip(UnitType.Submarine).currentHP = 0;
 					// act
-					let result = game.playOutTurn(targetCoord);
+					const result = game.playOutTurn(targetCoord);
 					// assert
 					expect(result).toBe(StrikeStatusCode.FLEET_VANQUISHED);
 				});
@@ -457,7 +445,7 @@ describe("GameManager", () => {
 
 			it("Should return TARGET_MISS when hitting water", () => {
 				// act
-				let result = game.playOutTurn(missCoord);
+				const result = game.playOutTurn(missCoord);
 				// assert
 				expect(result).toBe(StrikeStatusCode.TARGET_MISS);
 			});
@@ -466,7 +454,7 @@ describe("GameManager", () => {
 				// act
 				game.playOutTurn(missCoord); // p1 attacks then switches turn
 				game.playOutTurn(missCoord); // p2 attacks then switches turn
-				let result = game.playOutTurn(missCoord); // p1 attacks same spot again
+				const result = game.playOutTurn(missCoord); // p1 attacks same spot again
 				// assert
 				expect(result).toBe(StrikeStatusCode.CELL_ALREADY_MARKED);
 			});
