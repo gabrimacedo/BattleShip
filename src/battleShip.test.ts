@@ -385,6 +385,14 @@ describe("GameManager", () => {
 		game = new GameEngine("Bob", "Jannet");
 		patrol = new Ship(UnitType.PatrolBoat, 2);
 		destroyer = new Ship(UnitType.Destroyer, 3);
+	describe("changeTurn", () => {
+		it("Should swap attackingPlayer and defendingPlayer", () => {
+			// act
+			game.changeTurn();
+			// assert
+			expect(game.attackingPlayer.name).toBe("Jannet");
+			expect(game.defendingPlayer.name).toBe("Bob");
+		});
 	});
 
 	describe("playOutTurn", () => {
