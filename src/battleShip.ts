@@ -75,7 +75,7 @@ export class Board {
 	placeShip(position: Coord, ship: Ship, orientation: Orientation) {
 		const [row, col] = position;
 
-		if (!this.isWithinBounds(position, ship.type, "Vertical")) return false;
+		if (!this.isWithinBounds(position, ship.type, orientation)) return false;
 
 		for (let i = 0; i < ship.maxHP; i++) {
 			const x = orientation === "Horizontal" ? row + i : row;
@@ -168,8 +168,8 @@ export class Player {
 		return ship;
 	}
 
-	recordStrike(position: Coord, sucess: boolean) {
-		sucess
+	recordStrike(position: Coord, success: boolean) {
+		success
 			? this.board.markTargetingHit(position)
 			: this.board.markTargetingMiss(position);
 	}
@@ -210,34 +210,43 @@ export class Player {
 	}
 }
 
-export class GameManager {
+export class GameEngine {
 	attackingPlayer;
-	defendingPLayer;
+	defendingPlayer;
+	lastSunkShip: null | UnitType = null;
 
 	constructor(p1: string, p2: string) {
 		this.attackingPlayer = new Player(p1);
-		this.defendingPLayer = new Player(p2);
+		this.defendingPlayer = new Player(p2);
 	}
 
 	playOutTurn(target: Coord) {
-		const result = this.defendingPLayer.receiveStrike(target);
+		const result = this.defendingPlayer.receiveStrike(target);
 
-		// TODO maybe pass the name of destyoed ship to attackingPlayer
-		if (
-			result === StrikeStatusCode.TARGET_HIT ||
-			result === StrikeStatusCode.TARGET_DESTROYED ||
-			result === StrikeStatusCode.FLEET_VANQUISHED
-		) {
-			this.attackingPlayer.recordStrike(target, true);
-		} else this.attackingPlayer.recordStrike(target, false);
-
-		this.changeTurn();
+		switch (result) {
+			case StrikeStatusCode.TARGET_HIT:
+				this.attackingPlayer.recordStrike(target, true);
+				break;
+			case StrikeStatusCode.TARGET_DESTROYED:
+				this.attackingPlayer.recordStrike(target, true);
+				this.lastSunkShip = this.defendingPlayer.board.getShipTypeAt(target);
+				break;
+			case StrikeStatusCode.FLEET_VANQUISHED:
+				this.attackingPlayer.recordStrike(target, true);
+				this.lastSunkShip = this.defendingPlayer.board.getShipTypeAt(target);
+				break;
+			case StrikeStatusCode.CELL_ALREADY_MARKED:
+				break;
+			default: // MISS
+				this.attackingPlayer.recordStrike(target, false);
+				break;
+		}
 		return result;
 	}
 
-	private changeTurn() {
+	changeTurn() {
 		const temp = this.attackingPlayer;
-		this.attackingPlayer = this.defendingPLayer;
-		this.defendingPLayer = temp;
+		this.attackingPlayer = this.defendingPlayer;
+		this.defendingPlayer = temp;
 	}
 }

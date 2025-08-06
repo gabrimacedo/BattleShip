@@ -24,7 +24,7 @@ import {
 	StrikeStatusCode,
 	UnitType,
 	Coord,
-	GameManager,
+	GameEngine,
 } from "./battleShip";
 
 describe("Ship", () => {
@@ -67,13 +67,23 @@ describe("Board", () => {
 			expect(board.hasShipAt(position)).toBeTrue();
 		});
 
-		it("Should NOT place ship out of bounds", () => {
-			// arrange
-			const position = [10, 10] as Coord;
-			// act
-			const placementAttempt = board.placeShip(position, patrol, "Vertical");
-			// assert
-			expect(placementAttempt).toBeFalse();
+		describe("Ship placement bounds", () => {
+			it("Should NOT place ship out of bounds", () => {
+				// arrange
+				const position = [10, 10] as Coord;
+				// act
+				const placementAttempt = board.placeShip(position, patrol, "Vertical");
+				// assert
+				expect(placementAttempt).toBeFalse();
+			});
+			it("Should reject extending past boundary", () => {
+				// arrange
+				const carrier = new Ship(UnitType.Carrier, 5);
+				// act
+				const placementAttempt = board.placeShip([6, 2], carrier, "Horizontal");
+				// assert
+				expect(placementAttempt).toBeFalse();
+			});
 		});
 
 		it("Should NOT place ship on ocuppied or overlapping cell", () => {
@@ -368,11 +378,11 @@ describe("Player", () => {
 });
 
 describe("GameManager", () => {
-	let game: GameManager;
+	let game: GameEngine;
 	let patrol: Ship;
 	let destroyer: Ship;
 	beforeEach(() => {
-		game = new GameManager("Bob", "Jannet");
+		game = new GameEngine("Bob", "Jannet");
 		patrol = new Ship(UnitType.PatrolBoat, 2);
 		destroyer = new Ship(UnitType.Destroyer, 3);
 	});
@@ -381,7 +391,7 @@ describe("GameManager", () => {
 		describe("If attack is sucessfull", () => {
 			it("Should reutrn TARGET_HIT", () => {
 				// arrange
-				game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+				game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
 				// act
 				let result = game.playOutTurn([2, 2]);
 				// assert
@@ -389,7 +399,7 @@ describe("GameManager", () => {
 			});
 			it("Should pass the correct argument to recordStrike()", () => {
 				// arrange
-				game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+				game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
 
 				// create spy on the method to monitor
 				const recordStrikeSpy = spyOn(game.attackingPlayer, "recordStrike");
@@ -402,22 +412,31 @@ describe("GameManager", () => {
 			describe("If ship is destroyed", () => {
 				it("Should return TARGET_DESTROYED", () => {
 					// arrange
-					game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
-					game.defendingPLayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
+					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
 					// act
 					let result = game.playOutTurn([2, 2]);
 					// assert
 					expect(result).toBe(StrikeStatusCode.TARGET_DESTROYED);
 				});
+				it("Should correctly set lastSunkShip variable on the class", () => {
+					// arrange
+					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
+					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+					// act
+					let result = game.playOutTurn([2, 2]);
+					// assert the direct side effect on THIS object
+					expect(game.lastSunkShip).toBe(UnitType.PatrolBoat);
+				});
 				it("Should end the game if destroyed ship is the last on the fleet", () => {
 					// arrange
-					game.defendingPLayer.getShip(UnitType.Battleship).currentHP = 0;
-					game.defendingPLayer.getShip(UnitType.Carrier).currentHP = 0;
-					game.defendingPLayer.getShip(UnitType.Destroyer).currentHP = 0;
-					game.defendingPLayer.getShip(UnitType.Submarine).currentHP = 0;
-					game.defendingPLayer.getShip(UnitType.PatrolBoat).currentHP = 1;
+					game.defendingPlayer.getShip(UnitType.Battleship).currentHP = 0;
+					game.defendingPlayer.getShip(UnitType.Carrier).currentHP = 0;
+					game.defendingPlayer.getShip(UnitType.Destroyer).currentHP = 0;
+					game.defendingPlayer.getShip(UnitType.Submarine).currentHP = 0;
+					game.defendingPlayer.getShip(UnitType.PatrolBoat).currentHP = 1;
 
-					game.defendingPLayer.board.placeShip([2, 2], patrol, "Vertical");
+					game.defendingPlayer.board.placeShip([2, 2], patrol, "Vertical");
 
 					// act
 					let result = game.playOutTurn([2, 2]);
