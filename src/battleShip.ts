@@ -174,13 +174,13 @@ export class Player {
 			: this.board.markTargetingMiss(position);
 	}
 
-	// TODO improve logic, to acommodate sifferent fleet sizes
 	private isFleetVanquished() {
 		let sunkShipCount = 0;
 		this.fleet.forEach((ship) => {
 			if (ship.currentHP === 0) sunkShipCount++;
 		});
-		return sunkShipCount === 5;
+
+		return sunkShipCount === this.fleet.size;
 	}
 
 	receiveStrike(position: Coord): StrikeStatusCode {
